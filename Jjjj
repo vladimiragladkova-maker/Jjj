@@ -1,0 +1,677 @@
+using UnityEngine;
+using System.Collections.Generic;
+
+public class TrajectoryTracker : MonoBehaviour
+{
+    public GameObject pointPrefab;
+    public float pointInterval = 0.1f;
+    public Color trajectoryColor = Color.blue;
+    
+    private List<GameObject> trajectoryPoints = new List<GameObject>();
+    private float timeSinceLastPoint = 0f;
+    
+    void Update()
+    {
+        timeSinceLastPoint += Time.deltaTime;
+        
+        // Создаем точку траектории через равные промежутки времени
+        if (timeSinceLastPoint >= pointInterval)
+        {
+            CreateTrajectoryPoint();
+            timeSinceLastPoint = 0f;
+        }
+    }
+    
+    void CreateTrajectoryPoint()
+    {
+        // Создаем точку в текущей позиции объекта
+        GameObject point = Instantiate(pointPrefab, transform.position, Quaternion.identity);
+        
+        // Меняем цвет для отличия от теоретической траектории
+        Renderer renderer = point.GetComponent<Renderer>();
+        if (renderer != null)
+        {
+            renderer.material.color = trajectoryColor;
+        }
+        
+        trajectoryPoints.Add(point);
+    }
+    
+    void OnDestroy()
+    {
+        // При уничтожении объекта оставляем точки траектории
+        foreach (GameObject point in trajectoryPoints)
+        {
+            // Уничтожаем точки через 5 секунд после уничтожения снаряда
+            Destroy(point, 5f);
+        }
+    }
+}
+Добавьте компонент ProjectileLauncher к объекту LaunchPoint:
+Выберите LaunchPoint в иерархии сцены.
+В инспекторе нажмите Add Component и выберите скрипт ProjectileLauncher.
+Перетащите префаб ProjectilePrefab в поле Projectile Prefab.
+Установите ссылку на объект TrajectoryCalculator.
+Добавьте кнопку запуска в пользовательский интерфейс:
+В Canvas добавьте кнопку (GameObject -> UI -> Button).
+Установите текст кнопки “Запустить”.
+Настройте OnClick событие кнопки, чтобы оно вызывало метод LaunchProjectile скрипта ProjectileLauncher.
+Запустите сцену и протестируйте запуск снаряда:
+Нажмите пробел или кнопку “Запустить” для запуска снаряда.
+Наблюдайте за движением снаряда и сравнивайте его с теоретической траекторией.
+Экспериментируйте с параметрами запуска через UI-слайдеры.
+Упражнение 4: Визуализация траектории движения и сравнение с теоретической
+Создайте скрипт для сравнения теоретической и фактической траекторий:
+В папке Scripts создайте новый C# скрипт и назовите его “TrajectoryAnalyzer”.
+Откройте скрипт в редакторе кода и добавьте следующий код:
+using UnityEngine;
+using UnityEngine.UI;
+
+public class TrajectoryAnalyzer : MonoBehaviour
+{
+    public TrajectoryCalculator trajectoryCalculator;
+    public Text analysisText;
+    public GameObject lastProjectile;
+    
+    void Update()
+    {
+        if (lastProjectile != null)
+        {
+            // Получаем текущие параметры
+            float initialSpeed = trajectoryCalculator.initialSpeed;
+            float angle = trajectoryCalculator.angle;
+            float radianAngle = angle * Mathf.Deg2Rad;
+            
+            // Теоретические значения
+            float theoreticalRange = (initialSpeed * initialSpeed * Mathf.Sin(2 * radianAngle)) / Physics.gravity.magnitude;
+            float theoreticalMaxHeight = (initialSpeed * initialSpeed * Mathf.Sin(radianAngle) * Mathf.Sin(radianAngle)) / (2 * Physics.gravity.magnitude);
+            
+            // Фактические значения
+            float currentDistance = lastProjectile.transform.position.x - transform.position.x;
+            float currentHeight = lastProjectile.transform.position.y;
+            
+            // Обновляем UI
+            if (analysisText != null)
+            {
+                analysisText.text = $"Теоретическая дальность: {theoreticalRange:F2} м\n" +
+                                   $"Текущая дистанция: {currentDistance:F2} м\n" +
+                                   $"Теоретическая макс. высота: {theoreticalMaxHeight:F2} м\n" +
+                                   $"Текущая высота: {currentHeight:F2} м";
+            }
+        }
+    }
+    
+    // Метод для установки ссылки на последний запущенный снаряд
+    public void SetLastProjectile(GameObject projectile)
+    {
+        lastProjectile = projectile;
+    }
+}
+Модифицируйте скрипт ProjectileLauncher для обновления информации о последнем снаряде:
+// Добавьте следующую строку в метод LaunchProjectile() после создания снаряда:
+GetComponent<TrajectoryAnalyzer>().SetLastProjectile(projectile);
+Добавьте компонент TrajectoryAnalyzer к объекту LaunchPoint:
+Выберите LaunchPoint в иерархии сцены.
+В инспекторе нажмите Add Component и выберите скрипт TrajectoryAnalyzer.
+Установите ссылку на объект TrajectoryCalculator.
+Добавьте текстовое поле для отображения анализа траектории:
+В Canvas добавьте текстовое поле (GameObject -> UI -> Text).
+Настройте его расположение и размер для удобного отображения информации.
+Установите ссылку на это текстовое поле в компоненте TrajectoryAnalyzer.
+Запустите сцену и протестируйте анализ траектории:
+Запустите снаряд и наблюдайте за отображением информации о теоретической и фактической траектории.
+Сравните теоретические и фактические значения дальности и высоты.
+Экспериментируйте с разными углами и скоростями запуска.
+Часть 3: Исследование влияния различных параметров на баллистическое движение (20 минут)
+Упражнение 5: Исследование влияния угла запуска на дальность полета
+Создайте скрипт для автоматического исследования влияния угла запуска на дальность полета:
+В папке Scripts создайте новый C# скрипт и назовите его “AngleExperiment”.
+Откройте скрипт в редакторе кода и добавьте следующий код:
+using UnityEngine;
+using UnityEngine.UI;
+using System.Collections.Generic;
+
+public class AngleExperiment : MonoBehaviour
+{
+    public TrajectoryCalculator trajectoryCalculator;
+    public UIController uiController;
+    public ProjectileLauncher launcher;
+    public Text resultText;
+    
+    public float minAngle = 0f;
+    public float maxAngle = 90f;
+    public int steps = 10;
+    public float initialSpeed = 10f;
+    
+    private Dictionary<float, float> results = new Dictionary<float, float>();
+    
+    public void RunExperiment()
+    {
+        // Очищаем предыдущие результаты
+        results.Clear();
+        
+        // Запоминаем текущую скорость
+        float originalSpeed = trajectoryCalculator.initialSpeed;
+        
+        // Устанавливаем скорость для эксперимента
+        trajectoryCalculator.initialSpeed = initialSpeed;
+        
+        // Вычисляем шаг угла
+        float angleStep = (maxAngle - minAngle) / steps;
+        
+        // Проводим эксперимент для разных углов
+        for (int i = 0; i <= steps; i++)
+        {
+            float angle = minAngle + i * angleStep;
+            
+            // Переводим угол в радианы
+            float radianAngle = angle * Mathf.Deg2Rad;
+            
+            // Рассчитываем теоретическую дальность полета
+            float range = (initialSpeed * initialSpeed * Mathf.Sin(2 * radianAngle)) / Physics.gravity.magnitude;
+            
+            // Сохраняем результаты
+            results.Add(angle, range);
+        }
+        
+        // Находим оптимальный угол
+        float maxRange = 0f;
+        float optimalAngle = 0f;
+        
+        foreach (var pair in results)
+        {
+            if (pair.Value > maxRange)
+            {
+                maxRange = pair.Value;
+                optimalAngle = pair.Key;
+            }
+        }
+        
+        // Выводим результаты
+        string output = "Результаты эксперимента:\n";
+        foreach (var pair in results)
+        {
+            output += $"Угол: {pair.Key:F1}°, Дальность: {pair.Value:F2} м\n";
+        }
+        
+        output += $"\nОптимальный угол: {optimalAngle:F1}° (Дальность: {maxRange:F2} м)";
+        
+        // Отображаем результаты
+        if (resultText != null)
+        {
+            resultText.text = output;
+        }
+        
+        // Устанавливаем оптимальный угол
+        trajectoryCalculator.angle = optimalAngle;
+        trajectoryCalculator.UpdateTrajectory();
+        
+        // Обновляем UI
+        if (uiController != null)
+        {
+            uiController.UpdateUI();
+        }
+        
+        // Восстанавливаем исходную скорость
+        trajectoryCalculator.initialSpeed = originalSpeed;
+    }
+}
+Добавьте компонент AngleExperiment к объекту LaunchPoint:
+Выберите LaunchPoint в иерархии сцены.
+В инспекторе нажмите Add Component и выберите скрипт AngleExperiment.
+Установите ссылки на соответствующие компоненты.
+Добавьте кнопку для запуска эксперимента:
+В Canvas добавьте кнопку (GameObject -> UI -> Button).
+Установите текст кнопки “Исследовать влияние угла”.
+Настройте OnClick событие кнопки, чтобы оно вызывало метод RunExperiment скрипта AngleExperiment.
+Добавьте текстовое поле для отображения результатов эксперимента:
+В Canvas добавьте текстовое поле (GameObject -> UI -> Text).
+Настройте его расположение и размер для удобного отображения результатов.
+Установите ссылку на это текстовое поле в компоненте AngleExperiment.
+Запустите сцену и проведите эксперимент:
+Нажмите кнопку “Исследовать влияние угла”.
+Проанализируйте результаты и проверьте, что оптимальный угол для максимальной дальности полета близок к 45 градусам.
+Запустите снаряд с оптимальным углом и проверьте, действительно ли он обеспечивает максимальную дальность.
+Упражнение 6: Моделирование движения с учетом сопротивления воздуха
+Создайте скрипт для моделирования сопротивления воздуха:
+В папке Scripts создайте новый C# скрипт и назовите его “AirResistance”.
+Откройте скрипт в редакторе кода и добавьте следующий код:
+using UnityEngine;
+
+public class AirResistance : MonoBehaviour
+{
+    public float dragCoefficient = 0.1f;
+    public bool enableDrag = true;
+    
+    private Rigidbody rb;
+    
+    void Start()
+    {
+        rb = GetComponent<Rigidbody>();
+        
+        // Отключаем встроенное сопротивление Unity
+        if (rb != null && enableDrag)
+        {
+            rb.drag = 0f;
+        }
+    }
+    
+    void FixedUpdate()
+    {
+        if (rb != null && enableDrag)
+        {
+            // Получаем текущую скорость
+            Vector3 velocity = rb.velocity;
+            
+            // Вычисляем силу сопротивления воздуха: F = -k * v^2 * direction
+            float velocityMagnitude = velocity.magnitude;
+            Vector3 dragForce = -dragCoefficient * velocityMagnitude * velocityMagnitude * velocity.normalized;
+            
+            // Применяем силу сопротивления
+            rb.AddForce(dragForce);
+        }
+    }
+}
+Модифицируйте скрипт ProjectileLauncher для добавления сопротивления воздуха к снаряду:
+// Добавьте следующий код в метод LaunchProjectile() после создания снаряда:
+AirResistance airResistance = projectile.AddComponent<AirResistance>();
+airResistance.dragCoefficient = 0.01f; // Начальное значение коэффициента сопротивления
+airResistance.enableDrag = true; // По умолчанию включено
+Добавьте UI-элементы для управления сопротивлением воздуха:
+В Canvas добавьте слайдер (GameObject -> UI -> Slider) для коэффициента сопротивления.
+Настройте слайдер: установите диапазон от 0 до 0.1.
+Добавьте текстовое поле для отображения текущего значения коэффициента.
+Добавьте переключатель (Toggle) для включения/отключения сопротивления воздуха.
+Модифицируйте скрипт UIController для управления параметрами сопротивления воздуха:
+// Добавьте следующие переменные в класс UIController:
+public Slider dragSlider;
+public Toggle dragToggle;
+public Text dragText;
+public float dragCoefficient = 0.01f;
+public bool enableDrag = true;
+
+// Добавьте следующие методы:
+void Start()
+{
+    // ... (существующий код)
+    
+    // Инициализируем элементы управления сопротивлением воздуха
+    dragSlider.value = dragCoefficient;
+    dragToggle.isOn = enableDrag;
+    
+    // Устанавливаем обработчики событий
+    dragSlider.onValueChanged.AddListener(OnDragCoefficientChanged);
+    dragToggle.onValueChanged.AddListener(OnDragToggleChanged);
+    
+    UpdateUI();
+}
+
+void OnDragCoefficientChanged(float value)
+{
+    dragCoefficient = value;
+    UpdateUI();
+}
+
+void OnDragToggleChanged(bool value)
+{
+    enableDrag = value;
+    UpdateUI();
+}
+
+void UpdateUI()
+{
+    // ... (существующий код)
+    
+    dragText.text = $"Коэффициент сопротивления: {dragCoefficient:F3}";
+}
+Модифицируйте скрипт ProjectileLauncher для использования параметров сопротивления воздуха из UIController:
+// Добавьте следующую переменную в класс ProjectileLauncher:
+public UIController uiController;
+
+// Измените код добавления компонента AirResistance:
+AirResistance airResistance = projectile.AddComponent<AirResistance>();
+airResistance.dragCoefficient = uiController.dragCoefficient;
+airResistance.enableDrag = uiController.enableDrag;
+Модифицируйте скрипт TrajectoryCalculator для учета сопротивления воздуха при расчете теоретической траектории:
+// Добавьте следующие переменные в класс TrajectoryCalculator:
+public bool simulateAirResistance = false;
+public float dragCoefficient = 0.01f;
+
+// Модифицируйте метод CalculateTrajectory():
+public void CalculateTrajectory()
+{
+    // Очищаем предыдущие точки траектории
+    ClearTrajectory();
+    
+    // Переводим угол из градусов в радианы
+    float radianAngle = angle * Mathf.Deg2Rad;
+    
+    // Начальные составляющие скорости
+    float vx = initialSpeed * Mathf.Cos(radianAngle);
+    float vy = initialSpeed * Mathf.Sin(radianAngle);
+    
+    // Начальная позиция
+    Vector3 position = transform.position;
+    
+    // Переменные для моделирования траектории с сопротивлением воздуха
+    float x = 0f;
+    float y = 0f;
+    Vector2 velocity = new Vector2(vx, vy);
+    
+    // Создаем точки траектории
+    for (int i = 0; i <= maxSteps; i++)
+    {
+        float time = i * timeStep;
+        
+        if (!simulateAirResistance)
+        {
+            // Стандартные уравнения движения без сопротивления
+            x = vx * time;
+            y = vy * time - 0.5f * Physics.gravity.magnitude * time * time;
+        }
+        else
+        {
+            // Численное интегрирование для моделирования с сопротивлением
+            for (int j = 0; j < 10; j++) // Подшаги для более точного интегрирования
+            {
+                float dt = timeStep / 10f;
+                
+                // Вычисляем силу сопротивления воздуха
+                Vector2 dragForce = -dragCoefficient * velocity.magnitude * velocity.magnitude * velocity.normalized;
+                
+                // Вычисляем ускорение (F = ma)
+                Vector2 acceleration = dragForce + new Vector2(0, -Physics.gravity.magnitude);
+                
+                // Обновляем скорость (v = v0 + a*t)
+                velocity += acceleration * dt;
+                
+                // Обновляем позицию (x = x0 + v*t)
+                x += velocity.x * dt;
+                y += velocity.y * dt;
+            }
+        }
+        
+        // Если траектория уходит ниже земли, останавливаемся
+        if (position.y + y < 0)
+            break;
+        
+        // Создаем точку траектории
+        Vector3 trajectoryPosition = position + new Vector3(x, y, 0);
+        GameObject point = Instantiate(trajectoryPointPrefab, trajectoryPosition, Quaternion.identity);
+        trajectoryPoints.Add(point);
+    }
+    
+    // Рассчитываем теоретические характеристики
+    CalculateTheoreticalValues(radianAngle);
+}
+Запустите сцену и проведите эксперименты с сопротивлением воздуха:
+Запустите снаряд без сопротивления воздуха и с различными значениями коэффициента сопротивления.
+Сравните теоретическую и фактическую траектории.
+Исследуйте влияние сопротивления воздуха на дальность полета и максимальную высоту.
+Часть 4: Создание игровой механики на основе баллистического движения (30 минут)
+Упражнение 7: Создание простой игры “Попади в цель”
+Создайте цели для игры:
+Создайте несколько цилиндров (GameObject -> 3D Object -> Cylinder).
+Масштабируйте их до подходящего размера.
+Расположите их на разном расстоянии от точки запуска.
+Добавьте каждому цилиндру компонент Rigidbody.
+Создайте новый материал “Target” и примените его к цилиндрам.
+Создайте скрипт для обработки попадания в цель:
+В папке Scripts создайте новый C# скрипт и назовите его “Target”.
+Откройте скрипт в редакторе кода и добавьте следующий код:
+using UnityEngine;
+using UnityEngine.UI;
+
+public class Target : MonoBehaviour
+{
+    public int scoreValue = 100;
+    public GameObject hitEffectPrefab;
+    public static int totalScore = 0;
+    public static Text scoreText;
+    
+    private bool isHit = false;
+    
+    void OnCollisionEnter(Collision collision)
+    {
+        if (!isHit && collision.gameObject.CompareTag("Projectile"))
+        {
+            isHit = true;
+            
+            // Увеличиваем счет
+            totalScore += scoreValue;
+            
+            // Обновляем отображение счета
+            if (scoreText != null)
+            {
+                scoreText.text = $"Счет: {totalScore}";
+            }
+            
+            // Создаем эффект попадания
+            if (hitEffectPrefab != null)
+            {
+                Instantiate(hitEffectPrefab, transform.position, Quaternion.identity);
+            }
+            
+            // Показываем сообщение о попадании
+            Debug.Log($"Попадание! +{scoreValue} очков. Всего: {totalScore}");
+            
+            // Уничтожаем цель
+            Destroy(gameObject);
+        }
+    }
+    
+    public static void ResetScore()
+    {
+        totalScore = 0;
+        if (scoreText != null)
+        {
+            scoreText.text = $"Счет: {totalScore}";
+        }
+    }
+}
+Создайте эффект попадания:
+Создайте новый GameObject и добавьте к нему компонент Particle System.
+Настройте параметры системы частиц для создания эффекта взрыва.
+Перетащите GameObject в папку Prefabs и назовите его “HitEffectPrefab”.
+Удалите GameObject из сцены.
+Модифицируйте скрипт ProjectileLauncher для добавления тега снаряду:
+// Добавьте следующий код в метод LaunchProjectile() после создания снаряда:
+projectile.tag = "Projectile";
+Добавьте элементы пользовательского интерфейса для игры:
+В Canvas добавьте текстовое поле (GameObject -> UI -> Text) для отображения счета.
+Настройте его расположение в верхнем углу экрана.
+Добавьте кнопку “Сбросить счет”.
+Создайте скрипт для управления игрой:
+В папке Scripts создайте новый C# скрипт и назовите его “GameManager”.
+Откройте скрипт в редакторе кода и добавьте следующий код:
+using UnityEngine;
+using UnityEngine.UI;
+
+public class GameManager : MonoBehaviour
+{
+    public ProjectileLauncher launcher;
+    public Text scoreText;
+    public int shotsLimit = 10;
+    public Text shotsText;
+    
+    private int shotsRemaining;
+    
+    void Start()
+    {
+        // Инициализируем игру
+        shotsRemaining = shotsLimit;
+        Target.scoreText = scoreText;
+        Target.ResetScore();
+        
+        UpdateUI();
+    }
+    
+    public void LaunchProjectile()
+    {
+        if (shotsRemaining > 0)
+        {
+            launcher.LaunchProjectile();
+            shotsRemaining--;
+            UpdateUI();
+            
+            if (shotsRemaining <= 0)
+            {
+                Debug.Log("Игра окончена! Итоговый счет: " + Target.totalScore);
+            }
+        }
+    }
+    
+    public void ResetGame()
+    {
+        // Сбрасываем счет
+        Target.ResetScore();
+        
+        // Восстанавливаем количество выстрелов
+        shotsRemaining = shotsLimit;
+        
+        // Уничтожаем все существующие снаряды
+        GameObject[] projectiles = GameObject.FindGameObjectsWithTag("Projectile");
+        foreach (GameObject projectile in projectiles)
+        {
+            Destroy(projectile);
+        }
+        
+        // Восстанавливаем все цели
+        // (в реальной игре вам потребуется более сложная логика для этого)
+        
+        UpdateUI();
+    }
+    
+    void UpdateUI()
+    {
+        if (shotsText != null)
+        {
+            shotsText.text = $"Выстрелов: {shotsRemaining} / {shotsLimit}";
+        }
+    }
+}
+Добавьте компонент GameManager к пустому GameObject:
+Создайте пустой GameObject и назовите его “GameManager”.
+Добавьте компонент GameManager.
+Установите ссылки на соответствующие объекты.
+Настройте кнопки пользовательского интерфейса:
+Настройте кнопку “Запустить” для вызова метода LaunchProjectile скрипта GameManager.
+Настройте кнопку “Сбросить счет” для вызова метода ResetGame скрипта GameManager.
+Запустите сцену и играйте:
+Попытайтесь попасть в цели с ограниченным количеством выстрелов.
+Используйте слайдеры для настройки угла и скорости запуска.
+Наблюдайте за изменением счета при попадании в цели.
+Упражнение 8: Создание игры-симулятора баскетбольного броска
+Создайте баскетбольное кольцо:
+Создайте цилиндр (GameObject -> 3D Object -> Cylinder) для обода.
+Масштабируйте его до формы кольца (например, Scale: 1, 0.1, 1).
+Добавьте сетку, используя несколько удлиненных кубов.
+Добавьте компонент BoxCollider для обода кольца.
+Создайте новый материал для кольца и примените его.
+Создайте баскетбольный мяч:
+Создайте сферу (GameObject -> 3D Object -> Sphere).
+Установите подходящий размер (например, Scale: 0.3, 0.3, 0.3).
+Добавьте компонент Rigidbody.
+Настройте параметры физики: масса = 0.6, drag = 0.2, angular drag = 0.05.
+Создайте новый материал, имитирующий баскетбольный мяч.
+Перетащите сферу в папку Prefabs и назовите ее “BasketballPrefab”.
+Удалите сферу из сцены.
+Создайте скрипт для определения попадания в кольцо:
+В папке Scripts создайте новый C# скрипт и назовите его “BasketballHoop”.
+Откройте скрипт в редакторе кода и добавьте следующий код:
+using UnityEngine;
+using UnityEngine.UI;
+using System.Collections;
+
+public class BasketballHoop : MonoBehaviour
+{
+    public Text scoreText;
+    public GameObject scoreEffectPrefab;
+    public int pointsPerScore = 2;
+    
+    private int score = 0;
+    private bool canScore = true;
+    
+    void OnTriggerEnter(Collider other)
+    {
+        // Проверяем, что это мяч и он проходит через кольцо сверху вниз
+        if (canScore && other.CompareTag("Basketball") && other.GetComponent<Rigidbody>().velocity.y < 0)
+        {
+            // Увеличиваем счет
+            score += pointsPerScore;
+            
+            // Обновляем текст счета
+            if (scoreText != null)
+            {
+                scoreText.text = $"Очки: {score}";
+            }
+            
+            // Создаем эффект при попадании
+            if (scoreEffectPrefab != null)
+            {
+                Instantiate(scoreEffectPrefab, transform.position, Quaternion.identity);
+            }
+            
+            // Временно отключаем возможность набора очков, чтобы избежать двойного счета
+            canScore = false;
+            StartCoroutine(ResetScoringCooldown());
+            
+            Debug.Log("Попадание! Текущий счет: " + score);
+        }
+    }
+    
+    IEnumerator ResetScoringCooldown()
+    {
+        yield return new WaitForSeconds(1.0f);
+        canScore = true;
+    }
+    
+    public void ResetScore()
+    {
+        score = 0;
+        if (scoreText != null)
+        {
+            scoreText.text = $"Очки: {score}";
+        }
+    }
+}
+Модифицируйте скрипт ProjectileLauncher для использования баскетбольного мяча:
+// Добавьте следующий код в метод LaunchProjectile() после создания снаряда:
+projectile.tag = "Basketball";
+Расположите баскетбольное кольцо на сцене:
+Поместите кольцо на некотором расстоянии от точки запуска (например, X=5, Y=3, Z=0).
+Добавьте компонент BasketballHoop к кольцу.
+Настройте параметры компонента.
+Модифицируйте пользовательский интерфейс для баскетбольной игры:
+Добавьте текстовое поле для отображения очков.
+Добавьте кнопку “Сбросить очки”.
+Настройте кнопку для вызова метода ResetScore скрипта BasketballHoop.
+Запустите сцену и играйте:
+Попытайтесь забросить мяч в кольцо.
+Экспериментируйте с углом и скоростью броска.
+Наблюдайте за изменением счета при попадании в кольцо.
+Контрольные вопросы:
+Какие уравнения описывают движение тела, брошенного под углом к горизонту?
+Как рассчитать оптимальный угол для максимальной дальности полета снаряда?
+Как влияет начальная скорость на траекторию движения и дальность полета?
+Как реализуется сопротивление воздуха в физическом моделировании?
+Как применяется второй закон Ньютона при моделировании баллистического движения?
+Чем отличается применение силы через AddForce() от прямой установки скорости через velocity?
+Как масса объекта влияет на его баллистическое движение при наличии сопротивления воздуха?
+Какие форматы ForceMode доступны при применении силы в Unity и в чем их отличие?
+Как реализовать эффект ветра, действующий на снаряд во время полета?
+Как моделировать движение объекта с переменной массой (например, ракета, расходующая топливо)?
+Как инерция влияет на движение объектов в Unity?
+Что такое момент силы и как он применяется в Unity?
+Как рассчитать импульс тела и как он связан со скоростью и массой?
+Какие методы существуют для оптимизации физических расчетов при моделировании баллистического движения?
+Как можно визуализировать силы, действующие на объект во время его движения?
+
+Список литературы:
+Блэкмен, С. Разработка игр в Unity 2022. Создание 2D- и 3D-игр / С. Блэкмен. – М. : Эксмо, 2023. – 624 с.
+
+Ферроне, Х. Изучение C# посредством создания игр в Unity 2022 / Х. Ферроне. – М. : ДМК Пресс, 2023. – 428 с.
+
+Тхорсен, Я. Unity и C#. Геймдев от идеи до реализации / Я. Тхорсен. – СПб. : Питер, 2021. – 384 с.
+
+Хокинг, Д. Unity в действии. Мультиплатформенная разработка на C# / Д. Хокинг. – СПб. : Питер, 2022. – 352 с.
